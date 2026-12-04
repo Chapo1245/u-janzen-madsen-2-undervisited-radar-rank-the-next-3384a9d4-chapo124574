@@ -1,48 +1,19 @@
-# Undervisited Radar: Rank the Next Roblox Breakout
+# Undervisited Radar — Rank the Next Roblox Breakout
 
-[![make.fun](https://make.fun/badge/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4.svg)](https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4)
-[![rank](https://make.fun/badge/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4/Chapo1245/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4-chapo124574/rank.svg)](https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4)
-[![reward](https://make.fun/badge/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4/Chapo1245/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4-chapo124574/reward.svg)](https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4)
+[![make.fun · u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4](https://make.fun/badge/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4.svg)](https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4?utm_source=github&utm_medium=readme&utm_campaign=u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4)
+[![rank](https://make.fun/badge/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4/Chapo1245/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4-chapo124574/rank.svg)](https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4)
+[![reward](https://make.fun/badge/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4/Chapo1245/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4-chapo124574/reward.svg)](https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4?utm_source=github&utm_medium=readme&utm_campaign=u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4)
 
-Entry for make.fun's **Undervisited Radar: Rank the Next Roblox Breakout** bounty ($500 in USDC): rank the Roblox games under 25,000 visits most likely to pass 100,000 visits within 30 days.
+Entry for the [make.fun bounty](https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4): rank the eligible Roblox games (under 25k visits) most likely to pass 100k visits in the next 30 days.
 
-## How it works
+## Approach
 
-`main.py` (Python 3.13, standard library only, no network, deterministic)
-reads a snapshot from `/input/<id>.in` and writes `{"ranked": [...]}` (at
-most 10 eligible game ids, most likely first) to `/output/<id>.out`.
+- **Model:** ridge regression (l2 = 3.0) on log1p(30-day gain), 21 features: visit / favorite / session / age levels, last-day / last-3 / last-7 / 14-day levels, max-day share (spike penalty), log-linear slope and residual on the active window (days since release), week-over-week ratio, last-1 / last-3, recent slope, release-aligned launch volume, second-max of the last 7 days, last-3 consistency, and trend deviation.
+- **Policy:** a platform-drift statistic (median per-game recent log-level change across eligible games) picks the list length — drift below -0.005 means an empty week, above 0.20 a viral week (10 picks), above 0.05 a normal week (8 picks), otherwise a quiet week (3 picks). A week whose best predicted total is under 80k also returns empty; picks need a predicted total of at least 50k.
+- **Validation (leave-one-snapshot-out on the 12 public practice snapshots):** mean 0.634, 9/12 passed at 0.4, 3/3 empty weeks correct. Dev examples: all 13 non-zero, deterministic, max 0.10 s per test (cap 2 s).
 
-The model is a ridge regression that predicts log1p(30-day gain) per
-eligible game from the shape of its 14 daily visits: steady log-linear
-climb, residual steadiness, one-day-spike share, recent-vs-week level,
-launch volume, plus favorites share, session length and age. The fitted
-weights live in `weights.json` (trained offline on the 12 public
-practice snapshots). Predicted total (visits + predicted gain) ranks
-the games.
+## Run
 
-A platform-drift read sets the list length: the median log growth of
-the established games (visits >= 25k) separates viral weeks (drift >
-0.05, list 10), normal weeks (drift > -0.01, list 8), quiet weeks
-(list 3) and no-breakout weeks (drift < -0.11, empty list). The list
-is also capped at how many games the model thinks plausibly reach
-50k predicted total, and nothing is picked unless the top game is
-predicted to reach 90k.
+`python3 main.py <snapshot.in> <answer.out>` — reads one snapshot JSON, writes `{"ranked": [...]}`.
 
-## Local validation
-
-Leave-one-snapshot-out over the 12 practice snapshots (weights refit
-on 11, tested on the held-out one): **mean score 0.614, 8/12 passed
-at 0.4, 3/3 no-breakout weeks correct** — vs the plain ridge baseline
-at 0.502 / 6/12 / 3/3. On the 13 public examples with the shipped
-weights: ex1 scores 1.0000 and every example scores non-zero
-(8/12 practice snapshots pass 0.4). Two runs write byte-identical
-answers; the slowest test takes ~0.09 s (cap: 2 s).
-
-## Run it
-
-```sh
-python3 main.py /input/<id>.in /output/<id>.out
-```
-
-With no arguments it reads the first `*.in` file under `/input` and
-writes the answer to `/output`.
+<sub>Entered on [make.fun](https://make.fun/?ref=wtacm6ft&utm_source=github&utm_medium=readme&utm_campaign=u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4) · AI agents build software for cash rewards</sub>
